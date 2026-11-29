@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<link rel="manifest" href="./manifest.webmanifest">
+<title>Stock Intelligence</title>
+<style>
+:root{--bg:#0b1220;--panel:#142137;--panel2:#1b2b45;--line:#2a3b56;--text:#f3f6fc;--muted:#a8b6ca;--green:#42d6a0;--red:#ff7883;--amber:#f4c46b;--blue:#6e9cff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding-bottom:82px}
+header{padding:17px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(11,18,32,.97);z-index:3}
+main{max-width:920px;margin:auto;padding:16px}h1{font-size:21px;margin:0}h2{font-size:18px;margin:22px 0 12px}h3{font-size:16px;margin:0}
+p{line-height:1.5}.muted,.small{color:var(--muted)}.small{font-size:12px;line-height:1.5}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.panel,.stockcard,.newsitem{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:15px}
+.hero{background:linear-gradient(135deg,#182b49,#142137);border:1px solid var(--line);border-radius:17px;padding:17px;margin-top:12px}
+button{border:0;border-radius:11px;padding:13px 15px;background:#477fe8;color:white;font-weight:700;font-size:14px;cursor:pointer}
+button.secondary{background:var(--panel2);border:1px solid var(--line);color:var(--text)}button:disabled{opacity:.55}
+.full{width:100%;margin-top:12px}input,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0d1728;color:var(--text);margin:7px 0 12px;font-size:15px}
+nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(3,1fr);background:#101b2d;border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom));z-index:4}
+nav button{background:transparent;color:var(--muted);padding:8px;font-size:12px}nav button.active{color:white;background:var(--panel2)}
+.view{display:none}.view.active{display:block}
+.stockgrid{display:grid;grid-template-columns:1fr;gap:11px}.stocktop{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.ticker{font-size:17px;font-weight:800}.price{font-size:21px;font-weight:800;text-align:right}.pill{display:inline-block;border-radius:30px;padding:5px 9px;font-size:11px;font-weight:750;background:#26364f;color:#dbe6f8}
+.buy{background:#123b35;color:#7ff0c1}.wait{background:#453719;color:#ffdc8a}.avoid{background:#49252e;color:#ffadb4}.neutral{background:#26364f;color:#dbe6f8}
+.levels{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:13px}.level{background:#0d192b;border-radius:10px;padding:10px}.level b{display:block;margin-top:4px;font-size:14px}
+.reason{margin:12px 0 0;padding-left:18px;color:#d8e2f1}.reason li{margin:5px 0}
+.newsitem{margin-bottom:10px}.newsitem a{color:#dbe7ff;text-decoration:none;font-weight:650}.newsitem a:hover{text-decoration:underline}
+.tag{font-size:10px;font-weight:750;margin-right:6px}.positive{color:var(--green)}.negative{color:var(--red)}.mixed{color:var(--amber)}
+.disclaimer{background:#302819;border:1px solid #6b542d;color:#f4dfb6;border-radius:12px;padding:12px;font-size:12px;line-height:1.5;margin-top:15px}
+label{font-size:13px;color:var(--muted)}.status{font-size:11px;color:var(--muted)}.hidden{display:none}
+@media(min-width:680px){.stockgrid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header><div class="row"><div><h1>Stock Intelligence</h1><div class="small">Simple US stock & ETF research</div></div><span id="connection" class="pill">Not refreshed</span></div></header>
+<main>
+<section id="home" class="view active">
+ <div class="hero">
+  <div class="small">YOUR DAILY MARKET CHECK</div>
+  <h2 style="margin:6px 0">What deserves your attention?</h2>
+  <p class="small" style="margin:0">Refresh when you open the dashboard. It checks prices, company fundamentals and recent headlines for your watchlist.</p>
+  <button id="refresh" class="full">↻ Refresh my stocks</button>
+  <div id="lastUpdated" class="small" style="margin-top:8px">Not refreshed yet</div>
+ </div>
+ <h2>My watchlist</h2>
+ <div id="cards" class="stockgrid"><div class="panel">Add your data keys in Settings, then refresh.</div></div>
+ <div class="disclaimer">Recommendations are general research signals, not personal financial advice or guaranteed predictions. Price references depend on provider data and may be delayed or unavailable. Never treat a target price or 52-week low as a guaranteed exit price.</div>
+</section>
+<section id="news" class="view">
+ <h2>Latest company news</h2>
+ <label for="newsTicker">Choose a company</label><select id="newsTicker"></select>
+ <div id="newsList"><div class="panel">Refresh your watchlist to load recent headlines.</div></div>
+ <p class="small">News labels are automated keyword-based hints. Read the original article and check the date before acting.</p>
+</section>
+<section id="settings" class="view">
+ <h2>Settings</h2>
+ <div class="panel">
+  <h3>Connect market data</h3>
+  <p class="small">Finnhub provides company news and may provide quotes. Alpha Vantage is used for quote fallback and company fundamentals. Access varies by free-plan entitlement.</p>
+  <label>Finnhub API token</label><input id="fhkey" type="password" autocomplete="off" placeholder="Paste Finnhub token">
+  <button id="saveFH" class="secondary full">Save Finnhub key</button><div id="fhmsg" class="small" aria-live="polite"></div>
+  <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+  <label>Alpha Vantage API key</label><input id="avkey" type="password" autocomplete="off" placeholder="Paste Alpha Vantage key">
+  <button id="saveAV" class="secondary full">Save Alpha Vantage key</button><div id="avmsg" class="small" aria-live="polite"></div>
+  <p class="small"><a href="https://finnhub.io/register" target="_blank" rel="noopener">Get Finnhub token</a> · <a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener">Get Alpha Vantage key</a></p>
+ </div>
+ <h2>Watchlist</h2>
+ <div class="panel"><label>Add a ticker</label><input id="newTicker" placeholder="Example: MSFT" maxlength="10"><button id="addTicker" class="secondary full">Add stock / ETF</button><div id="tickerList" class="small" style="margin-top:10px"></div></div>
+ <div class="disclaimer">API keys are stored in this browser on this device. Do not share them or add them to GitHub. Anyone with access to your browser profile may be able to inspect locally stored keys. This static site has no secure private backend.</div>
+</section>
+</main>
+<nav>
+ <button class="active" data-tab="home">⌂ Home</button>
+ <button data-tab="news">▤ News</button>
+ <button data-tab="settings">⚙ Settings</button>
+</nav>
+<script>
+const DEFAULTS=["VOO","NBIS","GLD","NVDA","QQQM"];
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+let symbols=get("si_symbols",DEFAULTS), quotes={}, overviews={}, news={};
+const key=k=>localStorage.getItem(k)||"";
+const fmt=(v,d=2)=>Number.isFinite(Number(v))?Number(v).toFixed(d):"Not available";
+const dateStr=()=>new Date().toISOString().slice(0,10);
+const fromDate=days=>{let d=new Date();d.setDate(d.getDate()-days);return d.toISOString().slice(0,10)};
+async function finnhub(path){
+ const token=key("si_fh"); if(!token) throw Error("Finnhub key not saved");
+ const u=new URL("https://finnhub.io/api/v1/"+path);u.searchParams.set("token",token);
+ const r=await fetch(u);if(!r.ok)throw Error("Finnhub HTTP "+r.status);
+ const j=await r.json();if(j.error)throw Error(j.error);return j;
+}
+async function alpha(params){
+ const token=key("si_av");if(!token)throw Error("Alpha Vantage key not saved");
+ const u=new URL("https://www.alphavantage.co/query");Object.entries({...params,apikey:token}).forEach(([k,v])=>u.searchParams.set(k,v));
+ const r=await fetch(u);if(!r.ok)throw Error("Alpha Vantage HTTP "+r.status);
+ const j=await r.json();if(j.Note||j.Information||j["Error Message"])throw Error(j.Note||j.Information||j["Error Message"]);return j;
+}
+function classifyNews(headline){
+ const s=(headline||"").toLowerCase();
+ const pos=["beats estimates","beat estimates","raises guidance","upgrade","record revenue","approval","contract win","buyback","strong demand","profit rises","growth accelerates"];
+ const neg=["misses estimates","missed estimates","cuts guidance","downgrade","lawsuit","investigation","recall","fraud","dilution","warning","profit falls","loss widens"];
+ const p=pos.some(x=>s.includes(x)),n=neg.some(x=>s.includes(x));
+ return p&&!n?["Positive","positive"]:n&&!p?["Negative","negative"]:["Needs review","mixed"];
+}
+function price(v){return v&&Number.isFinite(Number(v))?"$"+Number(v).toFixed(2):"Not available"}
+function recommendation(s){
+ const q=quotes[s]||{},o=overviews[s]||{};
+ const priceNow=Number(q.c),target=Number(o.AnalystTargetPrice),ma50=Number(o["50DayMovingAverage"]),hi=Number(o["52WeekHigh"]),lo=Number(o["52WeekLow"]);
+ const growth=Number(o.QuarterlyRevenueGrowthYOY),margin=Number(o.ProfitMargin),pe=Number(o.PERatio);
+ const validPrice=priceNow>0, hasFund=!!o.Symbol;
+ let positives=[],risks=[];
+ if(Number.isFinite(growth)&&growth>0)positives.push("Revenue growth is positive year over year.");
+ if(Number.isFinite(margin)&&margin>0)positives.push("The company reports a positive profit margin.");
+ if(target>0&&validPrice&&target>priceNow*1.05)positives.push("The provider's analyst target is above the latest quote.");
+ if(Number.isFinite(growth)&&growth<0)risks.push("Revenue declined year over year.");
+ if(Number.isFinite(margin)&&margin<0)risks.push("The company reports a negative profit margin.");
+ if(target>0&&validPrice&&target<priceNow)risks.push("The provider's analyst target is below the latest quote.");
+ if(pe>60)risks.push("The reported P/E is high; valuation risk may be elevated.");
+ const freshNews=news[s]||[], posNews=freshNews.filter(x=>classifyNews(x.headline)[1]==="positive").length, negNews=freshNews.filter(x=>classifyNews(x.headline)[1]==="negative").length;
+ if(negNews>posNews)risks.push("Recent headlines include more negative keyword matches than positive ones.");
+ if(posNews>negNews)positives.push("Recent headlines include positive keyword matches; verify their context.");
+ let label="WAIT / RESEARCH",cls="wait",why="Not enough reliable information for a buy signal.";
+ if(validPrice&&hasFund&&positives.length>=2&&risks.length===0){label="POTENTIAL BUY CANDIDATE";cls="buy";why="Several basic indicators look constructive, but check valuation and news before investing."}
+ else if(risks.length>=2){label="HIGHER RISK — REVIEW";cls="avoid";why="Several risk flags are present. Avoid relying on the price alone."}
+ else if(validPrice&&hasFund){label="HOLD OFF / COMPARE";cls="wait";why="The available indicators are mixed. Wait for a better entry or more evidence."}
+ const entry=ma50>0?ma50:null;
+ const upside=target>0?target:null;
+ const riskRef=lo>0?lo:null;
+ return {label,cls,why,positives,risks,entry,upside,riskRef,priceNow,change:Number(q.dp),source:q.source||"Quote unavailable",hasFund};
+}
+function renderCards(){
+ document.getElementById("cards").innerHTML=symbols.map(s=>{
+  const r=recommendation(s),q=quotes[s]||{};
+  const change=Number.isFinite(r.change)?`${r.change>=0?"+":""}${fmt(r.change)}% today`:"Daily change unavailable";
+  const level=(label,val,note)=>`<div class="level"><span class="small">${label}</span><b>${val}</b><span class="small">${note}</span></div>`;
+  return `<article class="stockcard">
+   <div class="stocktop"><div><div class="ticker">${s}</div><span class="pill ${r.cls}">${r.label}</span></div><div><div class="price">${price(q.c)}</div><div class="small" style="text-align:right">${change}</div></div></div>
+   <p class="small">${r.why}</p>
+   <div class="levels">
+    ${level("Entry reference",r.entry?price(r.entry):"Unavailable","50-day average; not a buy instruction")}
+    ${level("Analyst target",r.upside?price(r.upside):"Unavailable","Third-party estimate, if supplied")}
+    ${level("52-week low",r.riskRef?price(r.riskRef):"Unavailable","Historical reference, not a stop-loss")}
+    ${level("Data source",r.source,"May be delayed")}
+   </div>
+   <ul class="reason">${[...r.positives.slice(0,2),...r.risks.slice(0,2)].map(x=>`<li>${x}</li>`).join("")||"<li>Fundamentals or news are not available yet.</li>"}</ul>
+   <button class="secondary full" onclick="showNewsFor('${s}')">Read ${s} news</button>
+  </article>`;
+ }).join("")||"<div class='panel'>Your watchlist is empty. Add tickers in Settings.</div>";
+ document.getElementById("newsTicker").innerHTML=symbols.map(s=>`<option value="${s}">${s}</option>`).join("");
+ document.getElementById("tickerList").innerHTML=symbols.map(s=>`<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><b>${s}</b><button class="secondary" onclick="removeTicker('${s}')">Remove</button></div>`).join("");
+}
+function showNewsFor(s){document.getElementById("newsTicker").value=s;switchTab("news");renderNews()}
+function renderNews(){
+ const s=document.getElementById("newsTicker").value,arr=news[s]||[];
+ document.getElementById("newsList").innerHTML=arr.map(x=>{
+  const [label,cls]=classifyNews(x.headline),dt=x.datetime?new Date(x.datetime*1000).toLocaleDateString():"";
+  let href="#";try{const u=new URL(x.url);if(["https:","http:"].includes(u.protocol))href=u.href}catch{}
+  return `<article class="newsitem"><div class="row"><span class="tag ${cls}">${label}</span><span class="small">${dt}</span></div><p><a href="${href}" target="_blank" rel="noopener">${x.headline||"Open headline"}</a></p><div class="small">${x.source||"News source"}${x.summary?" · "+x.summary:""}</div></article>`;
+ }).join("")||"<div class='panel'>No headlines returned. Check the Finnhub key, provider access and ticker symbol.</div>";
+}
+async function getQuote(s){
+ // Finnhub token is sent as a query parameter to avoid a custom-header CORS preflight.
+ try{const q=await finnhub("quote?symbol="+encodeURIComponent(s));if(Number(q.c)>0){quotes[s]={...q,source:"Finnhub"};return}}
+ catch(e){}
+ try{const j=await alpha({function:"GLOBAL_QUOTE",symbol:s}),q=j["Global Quote"];if(q&&q["05. price"]){quotes[s]={c:Number(q["05. price"]),dp:Number(String(q["10. change percent"]||"").replace("%","")),source:"Alpha Vantage"};return}}
+ catch(e){}
+}
+async function getOverview(s){try{const j=await alpha({function:"OVERVIEW",symbol:s});if(j.Symbol)overviews[s]=j}catch(e){}}
+async function getNews(s){try{const j=await finnhub("company-news?symbol="+encodeURIComponent(s)+"&from="+fromDate(14)+"&to="+dateStr());news[s]=Array.isArray(j)?j.slice(0,10):[]}catch(e){news[s]=[]}}
+async function refresh(){
+ const b=document.getElementById("refresh");b.disabled=true;b.textContent="Checking prices and news…";
+ quotes={};overviews={};news={};
+ try{
+  for(const s of symbols)await getQuote(s);
+  for(const s of symbols){await getOverview(s);await getNews(s)}
+  renderCards();renderNews();
+  document.getElementById("connection").textContent=(key("si_fh")||key("si_av"))?"Refresh complete":"No API keys";
+  document.getElementById("lastUpdated").textContent="Last checked: "+new Date().toLocaleString();
+ }finally{b.disabled=false;b.textContent="↻ Refresh my stocks"}
+}
+function switchTab(id){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x.dataset.tab===id))}
+function removeTicker(s){symbols=symbols.filter(x=>x!==s);localStorage.setItem("si_symbols",JSON.stringify(symbols));renderCards()}
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
+document.getElementById("refresh").addEventListener("click",refresh);
+document.getElementById("newsTicker").addEventListener("change",renderNews);
+document.getElementById("saveFH").addEventListener("click",()=>{const v=document.getElementById("fhkey").value.trim();if(!v){document.getElementById("fhmsg").textContent="Paste your token first.";return}localStorage.setItem("si_fh",v);document.getElementById("fhmsg").textContent="✓ Finnhub key saved on this device."});
+document.getElementById("saveAV").addEventListener("click",()=>{const v=document.getElementById("avkey").value.trim();if(!v){document.getElementById("avmsg").textContent="Paste your key first.";return}localStorage.setItem("si_av",v);document.getElementById("avmsg").textContent="✓ Alpha Vantage key saved on this device."});
+document.getElementById("addTicker").addEventListener("click",()=>{const s=document.getElementById("newTicker").value.trim().toUpperCase();if(/^[A-Z.]{1,10}$/.test(s)&&!symbols.includes(s)){symbols.push(s);localStorage.setItem("si_symbols",JSON.stringify(symbols));document.getElementById("newTicker").value="";renderCards()}});
+document.getElementById("fhkey").value=key("si_fh");document.getElementById("avkey").value=key("si_av");renderCards();
+if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+</script>
+</body></html>
